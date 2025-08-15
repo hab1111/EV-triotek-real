@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>EV Charging Hub</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      margin: 0;
+      background: #f4f6f7;
+      color: #2c3e50;
+    }
+
+    header {
+      background: #27ae60;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 2em;
+    }
+
+    nav {
+      background: #2c3e50;
+      padding: 10px 0;
+      text-align: center;
+    }
+
+    nav ul {
+      list-style: none;
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+      padding: 0;
+      margin: 0;
+    }
+
+    nav a {
+      color: white;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    nav a:hover {
+      text-decoration: underline;
+    }
+
+    main {
+      max-width: 1000px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    section {
+      margin-bottom: 50px;
+    }
+
+    h2 {
+      color: #27ae60;
+      text-align: center;
+    }
+
+    button {
+      display: block;
+      margin: 10px auto;
+      background: #27ae60;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 5px;
+      font-size: 1em;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #1e8449;
+    }
+
+    #location {
+      text-align: center;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    #map-container {
+      margin-top: 20px;
+    }
+
+    #map {
+      height: 500px;
+      width: 100%;
+      border-radius: 10px;
+      border: 2px solid #27ae60;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    @media (max-width: 600px) {
+      nav ul {
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      #map {
+        height: 400px;
+      }
+    }
+  </style>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+
+  <header>
+    <div class="container">
+      <h1>⚡ EV Charging Hub</h1>
+      <p>Making EV Charging Easier, Smarter & Rewarding</p>
+    </div>
+  </header>
+
+  <nav>
+    <ul>
+      <li><a href="#locator">Find Charging Port</a></li>
+      <li><a href="#plans">Subscriptions</a></li>
+      <li><a href="#rewards">Rewards</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <!-- Locator Section -->
+    <section id="locator" class="section">
+      <h2>Find Nearest Charging Port</h2>
+      <p>Click below to locate EV charging stations near you</p>
+      <button onclick="findChargingStations()">📍 Find Now</button>
+      <div id="location">Status: Waiting for location...</div>
+      <div id="map-container">
+        <div id="map"></div>
+      </div>
+    </section>
+
+    <!-- Subscription Plans -->
+    <section id="plans" class="section">
+      <h2>Subscription Plans</h2>
+      <p>Coming soon...</p>
+    </section>
+
+    <!-- Rewards Program -->
+    <section id="rewards" class="section">
+      <h2>Rewards Program</h2>
+      <p>Earn points every time you charge!</p>
+    </section>
+  </main>
+
+  <!-- JavaScript Logic for Leaflet and Location -->
+  <script>
+    const apiKey = '4d12b6d6-d81e-4ff1-90d2-0338348370cc';
+    let map;
+
+    function initializeMap(lat = 20.5937, lng = 78.9629, zoom = 5) {
+      map = L.map('map').setView([lat, lng], zoom);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+      }).addTo(map);
+    }
+
+    function fetchStations(lat, lng) {
+      const url = `https://api.openchargemap.io/v3/poi/?output=json&latitude=${lat}&longitude=${lng}&distance=10&maxresults=10&key=${apiKey}`;
+
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          if (!data.length) {
+            document.getElementById('location').innerText = "No stations found nearby.";
+            return;
+          }
+
+          data.forEach(station => {
+            const info = station.AddressInfo;
+            const popup = `
+              <strong>${info.Title}</strong><br/>
+              ${info.AddressLine1 || ''}<br/>
+              ${info.Town || ''}, ${info.StateOrProvince || ''}<br/>
+              ${info.Postcode || ''}<br/>
+              <a href="https://openchargemap.org/site/poi/details/${station.ID}" target="_blank">More Info</a>
+            `;
+            L.marker([info.Latitude, info.Longitude]).addTo(map).bindPopup(popup);
+          });
+
+          document.getElementById('location').innerText = `${data.length} stations found nearby.`;
+        })
+        .catch(error => {
+          console.error('Error:', error);
+          document.getElementById('location').innerText = "Failed to fetch station data.";
+        });
+    }
+
+    function findChargingStations() {
+      const status = document.getElementById("location");
+
+      if (!navigator.geolocation) {
+        status.innerText = "Geolocation is not supported by your browser.";
+        return;
+      }
+
+      status.innerText = "Locating...";
+
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+
+          status.innerText = `Latitude: ${lat.toFixed(4)}, Longitude: ${lng.toFixed(4)}`;
+
+          if (!map) {
+            initializeMap(lat, lng, 14);
+          } else {
+            map.setView([lat, lng], 14);
+          }
+
+          L.marker([lat, lng]).addTo(map).bindPopup("You are here").openPopup();
+          fetchStations(lat, lng);
+        },
+        error => {
+          status.innerText = "Unable to retrieve your location.";
+        }
+      );
+    }
+
+    // Initialize default map view
+    window.onload = () => {
+      initializeMap();
+    };
+  </script>
+
+</body>
+</html>
